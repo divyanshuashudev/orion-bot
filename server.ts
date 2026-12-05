@@ -56,7 +56,10 @@ const VOICE_PACKS: Record<string, { label: string; voiceName: string; style: str
 
 const KEY_ORION_FILES = [
   "zorin-setup.sh",
+  "orion-update.sh",
+  "ZORIN-INSTALL.md",
   "get.sh",
+  ".github/workflows/zorin-auto-update.yml",
   ".github/workflows/release.yml",
   "showcase/tauri/src-tauri/hands-linux/src/main.rs",
   "showcase/tauri/src-tauri/hands-linux/Cargo.toml",

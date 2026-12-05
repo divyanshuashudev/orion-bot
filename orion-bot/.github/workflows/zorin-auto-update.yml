@@ -1,0 +1,117 @@
+name: Zorin OS Auto-Update Build
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: zorin-auto-update-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-zorin:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+        working-directory: showcase/tauri
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: showcase/tauri/sidecar/package-lock.json
+
+      - name: Install and test sidecar
+        working-directory: showcase/tauri/sidecar
+        run: |
+          npm ci
+          npm test
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-unknown-linux-gnu
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            showcase/tauri/src-tauri -> target
+            showcase/tauri/src-tauri/voice-win -> target
+            showcase/tauri/src-tauri/hands-linux -> target
+          key: zorin-x86_64
+
+      - name: Install Tauri CLI
+        run: cargo install tauri-cli --version "^2" --locked
+
+      - name: Install Ubuntu 22.04 / Zorin OS build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            build-essential \
+            file \
+            libxdo-dev \
+            libssl-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            libasound2-dev \
+            patchelf \
+            libfuse2 \
+            gstreamer1.0-plugins-base \
+            gstreamer1.0-plugins-good \
+            xdotool \
+            wmctrl \
+            scrot \
+            tesseract-ocr \
+            libsecret-tools
+
+      - name: Build ORION and helpers for Linux x86_64
+        run: |
+          chmod +x build.sh
+          ./build.sh x86_64-unknown-linux-gnu
+          npx tauri build --config src-tauri/tauri.linux.conf.json --bundles appimage,deb
+
+      - name: Publish rolling latest release for Zorin OS auto-updater
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          shopt -s nullglob
+          B="src-tauri/target/release/bundle"
+          APPIMAGE=($B/appimage/*.AppImage)
+          DEB=($B/deb/*.deb)
+          [ ${#APPIMAGE[@]} -gt 0 ] || { echo "No AppImage built"; exit 1; }
+          cp "${APPIMAGE[0]}" ORION-linux-x64.AppImage
+          ASSETS=("ORION-linux-x64.AppImage")
+          if [ ${#DEB[@]} -gt 0 ]; then
+            cp "${DEB[0]}" ORION-linux-x64.deb
+            ASSETS+=("ORION-linux-x64.deb")
+          fi
+          SHA="${GITHUB_SHA}"
+          BUILT_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          VER="$(node -p "require('./src-tauri/tauri.conf.json').version")"
+          printf '{"version":"%s","sha":"%s","builtAt":"%s","repo":"%s"}\n' \
+            "$VER" "$SHA" "$BUILT_AT" "$GITHUB_REPOSITORY" > orion-version.json
+          ASSETS+=("orion-version.json")
+
+          if gh release view latest >/dev/null 2>&1; then
+            gh release upload latest "${ASSETS[@]}" --clobber
+            gh release edit latest --notes "Rolling Zorin OS build for commit ${SHA:0:7} ($BUILT_AT)"
+          else
+            gh release create latest "${ASSETS[@]}" \
+              --title "ORION Latest (Zorin OS)" \
+              --notes "Rolling Zorin OS build for commit ${SHA:0:7} ($BUILT_AT)" \
+              --latest
+          fi

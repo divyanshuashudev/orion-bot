@@ -1,13 +1,31 @@
 #!/usr/bin/env bash
-# Zorin OS 17 & 18 setup script for ORION
-# Installs runtime dependencies for AppImage, GNOME Keyring, screen automation (X11/Wayland),
-# and binds the hardware Copilot key (<Super><Shift>F23 / XF86Assistant) to `orion --talk`.
+# Zorin OS 17 & 18 full installer + GitHub auto-updater setup for ORION.
+# Run inside your cloned `orion-bot` folder:
+#   chmod +x zorin-setup.sh && ./zorin-setup.sh
 
 set -euo pipefail
 
-echo "==> Installing Zorin OS runtime dependencies for ORION..."
+if [ "$(id -u)" -eq 0 ]; then
+  echo "Please run ./zorin-setup.sh as your normal Zorin OS user (not sudo)."
+  exit 1
+fi
+
+REPO_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+CFG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/orion"
+APP_DIR="${ORION_APP_DIR:-$HOME/Applications}"
+APPIMAGE="$APP_DIR/ORION.AppImage"
+LOCAL_BIN="$HOME/.local/bin"
+APPS_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
+SYSTEMD_USER_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
+
+mkdir -p "$CFG_DIR" "$APP_DIR" "$LOCAL_BIN" "$APPS_DIR" "$SYSTEMD_USER_DIR"
+printf '%s\n' "$REPO_DIR" > "$CFG_DIR/repo.path"
+
+echo "==> [1/6] Installing Zorin OS runtime dependencies for ORION..."
 sudo apt-get update
 sudo apt-get install -y \
+  curl \
+  git \
   libsecret-tools \
   xdotool \
   wmctrl \
@@ -17,29 +35,142 @@ sudo apt-get install -y \
   libasound2 \
   xdg-utils
 
-# FUSE 2 package name differs between Zorin OS 17 (libfuse2) and Zorin OS 18 (libfuse2t64)
+# FUSE 2 package differs between Zorin OS 17 (libfuse2) and Zorin OS 18 (libfuse2t64)
 sudo apt-get install -y libfuse2t64 2>/dev/null || sudo apt-get install -y libfuse2
 
-ORION_BIN="${HOME}/Applications/ORION.AppImage"
-if ! [ -x "$ORION_BIN" ] && command -v orion >/dev/null 2>&1; then
-  ORION_BIN="$(command -v orion)"
+# Detect GitHub owner/repo automatically from git origin
+ORIGIN_URL="$(git -C "$REPO_DIR" remote get-url origin 2>/dev/null || true)"
+if [[ "$ORIGIN_URL" =~ github\.com[:/]([^/]+/[^/.]+)(\.git)?$ ]]; then
+  printf '%s\n' "${BASH_REMATCH[1]}" > "$CFG_DIR/repo.slug"
+  echo "==> Detected GitHub repository: ${BASH_REMATCH[1]}"
 fi
 
+echo "==> [2/6] Installing auto-updater command ($LOCAL_BIN/orion-update)..."
+chmod +x "$REPO_DIR/orion-update.sh"
+cp "$REPO_DIR/orion-update.sh" "$LOCAL_BIN/orion-update"
+chmod +x "$LOCAL_BIN/orion-update"
+
+echo "==> [3/6] Downloading prebuilt ORION AppImage or building from source..."
+if ! "$LOCAL_BIN/orion-update" --force || [ ! -x "$APPIMAGE" ]; then
+  echo "==> No GitHub Actions release found yet; installing build dependencies to compile ORION locally on Zorin OS..."
+  sudo apt-get install -y \
+    libwebkit2gtk-4.1-dev \
+    build-essential \
+    file \
+    libxdo-dev \
+    libssl-dev \
+    libayatana-appindicator3-dev \
+    librsvg2-dev \
+    libasound2-dev \
+    patchelf \
+    gstreamer1.0-plugins-base \
+    gstreamer1.0-plugins-good
+
+  if ! command -v node >/dev/null 2>&1; then
+    echo "==> Installing Node.js 22..."
+    curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
+    sudo apt-get install -y nodejs
+  fi
+
+  if ! command -v cargo >/dev/null 2>&1; then
+    echo "==> Installing Rust toolchain..."
+    curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
+    # shellcheck disable=SC1091
+    source "$HOME/.cargo/env"
+  fi
+
+  if ! cargo tauri --version >/dev/null 2>&1; then
+    cargo install tauri-cli --version "^2" --locked
+  fi
+
+  (
+    cd "$REPO_DIR/showcase/tauri/sidecar"
+    npm ci || npm install
+  )
+  (
+    cd "$REPO_DIR/showcase/tauri"
+    chmod +x build.sh
+    ./build.sh x86_64-unknown-linux-gnu
+    npx tauri build --config src-tauri/tauri.linux.conf.json --bundles appimage
+  )
+
+  BUILT_APPIMAGE="$(ls "$REPO_DIR"/showcase/tauri/src-tauri/target/release/bundle/appimage/*.AppImage 2>/dev/null | head -n1 || true)"
+  if [ -n "$BUILT_APPIMAGE" ] && [ -f "$BUILT_APPIMAGE" ]; then
+    cp "$BUILT_APPIMAGE" "$APPIMAGE"
+    chmod +x "$APPIMAGE"
+    git -C "$REPO_DIR" rev-parse HEAD > "$CFG_DIR/installed-sha" 2>/dev/null || true
+  fi
+fi
+
+# Create convenience symlink `orion` in ~/.local/bin
+if [ -x "$APPIMAGE" ]; then
+  ln -sf "$APPIMAGE" "$LOCAL_BIN/orion"
+fi
+
+echo "==> [4/6] Creating Zorin OS desktop menu launcher..."
+cat > "$APPS_DIR/orion.desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Name=ORION
+Comment=ORION AI desktop companion for Zorin OS
+Exec="$APPIMAGE" %U
+Terminal=false
+Categories=Utility;
+EOF
+update-desktop-database "$APPS_DIR" >/dev/null 2>&1 || true
+
+echo "==> [5/6] Configuring hardware Copilot key (<Super><Shift>F23) -> ORION --talk..."
 if command -v gsettings >/dev/null 2>&1; then
-  echo "==> Configuring Copilot key shortcut (<Super><Shift>F23) -> $ORION_BIN --talk"
   BASE="/org/gnome/settings-daemon/plugins/media-keys"
   PATH_ID="${BASE}/custom-keybindings/orion-copilot/"
   EXISTING="$(gsettings get org.gnome.settings-daemon.plugins.media-keys custom-keybindings 2>/dev/null || echo "@as []")"
   if ! printf '%s' "$EXISTING" | grep -q "$PATH_ID"; then
     if [ "$EXISTING" = "@as []" ] || [ "$EXISTING" = "[]" ]; then
-      gsettings set org.gnome.settings-daemon.plugins.media-keys custom-keybindings "['${PATH_ID}']"
+      gsettings set org.gnome.settings-daemon.plugins.media-keys custom-keybindings "['${PATH_ID}']" || true
     else
-      gsettings set org.gnome.settings-daemon.plugins.media-keys custom-keybindings "${EXISTING%]*}, '${PATH_ID}']"
+      gsettings set org.gnome.settings-daemon.plugins.media-keys custom-keybindings "${EXISTING%]*}, '${PATH_ID}']" || true
     fi
   fi
-  gsettings set "org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:${PATH_ID}" name "ORION Voice (Copilot Key)"
-  gsettings set "org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:${PATH_ID}" command "\"${ORION_BIN}\" --talk"
-  gsettings set "org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:${PATH_ID}" binding "<Super><Shift>F23"
+  gsettings set "org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:${PATH_ID}" name "ORION Voice (Copilot Key)" || true
+  gsettings set "org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:${PATH_ID}" command "\"${APPIMAGE}\" --talk" || true
+  gsettings set "org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:${PATH_ID}" binding "<Super><Shift>F23" || true
 fi
 
-echo "==> Done! Launch ORION and say \"Hey ORION\" or press your Copilot key."
+echo "==> [6/6] Enabling automatic background GitHub updates (systemd user timer every 15 min)..."
+cat > "$SYSTEMD_USER_DIR/orion-updater.service" <<EOF
+[Unit]
+Description=ORION GitHub Auto-Updater
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=$LOCAL_BIN/orion-update
+EOF
+
+cat > "$SYSTEMD_USER_DIR/orion-updater.timer" <<EOF
+[Unit]
+Description=Check GitHub orion-bot every 15 minutes for ORION updates
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=15min
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+EOF
+
+if command -v systemctl >/dev/null 2>&1; then
+  systemctl --user daemon-reload || true
+  systemctl --user enable --now orion-updater.timer || true
+fi
+
+echo ""
+echo "==> ORION is installed on Zorin OS!"
+echo "    App path:       $APPIMAGE"
+echo "    Auto-updater:   systemctl --user status orion-updater.timer (checks every 15 min)"
+echo "    Manual update:  ~/.local/bin/orion-update"
+echo "    Launch ORION:   Open 'ORION' from the Zorin Menu, say 'Hey ORION', or press your Copilot key."
+if [ -x "$APPIMAGE" ] && [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
+  nohup "$APPIMAGE" >/dev/null 2>&1 &
+fi

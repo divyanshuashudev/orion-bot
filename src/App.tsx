@@ -531,12 +531,17 @@ export default function App() {
     [turns]
   );
 
-  const githubCliCommands = `tar -xzf orion-bot.tar.gz && cd orion-bot
-git init && git add . && git commit -m "Initial ORION Zorin OS release"
-gh repo create orion-bot --public --source=. --remote=origin --push`;
+  const githubSyncCommands = `# Inside your cloned orion-bot folder after downloading the updated bundle:
+tar --strip-components=1 -xzf ~/Downloads/orion-bot.tar.gz
+git add . && git commit -m "Enable Zorin OS auto-update on GitHub push"
+git push origin main`;
 
-  const zorinInstallCommands = `chmod +x zorin-setup.sh
-./zorin-setup.sh`;
+  const zorinInstallCommands = `# On Zorin OS 17 or 18 (replace YOUR_USERNAME):
+git clone https://github.com/YOUR_USERNAME/orion-bot.git
+cd orion-bot
+chmod +x zorin-setup.sh && ./zorin-setup.sh`;
+
+  const immediateUpdateCommand = `~/.local/bin/orion-update`;
 
   return (
     <div className="min-h-screen bg-[#0B0D12] text-zinc-100 flex flex-col">
@@ -1118,10 +1123,10 @@ gh repo create orion-bot --public --source=. --remote=origin --push`;
                 <div>
                   <h2 className="text-base font-semibold text-white flex items-center gap-2">
                     <FolderGit2 className="w-4 h-4 text-rose-400" />
-                    Push to Your GitHub Repo: <span className="font-mono text-rose-300">orion-bot</span>
+                    Install on Zorin OS &amp; Auto-Update from GitHub
                   </h2>
                   <p className="text-xs text-zinc-400 mt-1 leading-relaxed">
-                    All Zorin OS fixes, ORION branding, live avatar, wake word, Copilot keybindings, and voice packs are ready in your downloadable bundle.
+                    Every push to <code className="font-mono text-zinc-200">main</code> builds a new Zorin OS release in GitHub Actions, and your Zorin OS timer automatically syncs it.
                   </p>
                 </div>
                 {repoStats && (
@@ -1132,19 +1137,19 @@ gh repo create orion-bot --public --source=. --remote=origin --push`;
                 )}
               </div>
 
-              <div className="p-4 rounded-lg bg-amber-950/25 border border-amber-500/25 text-xs text-amber-200/90 leading-relaxed">
-                This cloud workspace does not have access to your private GitHub account credentials, so it cannot create or push repositories on your behalf. Download <code className="font-mono text-amber-100">orion-bot.tar.gz</code> below and run these three commands in your Zorin OS terminal to publish <code className="font-mono text-amber-100">orion-bot</code> cleanly:
+              <div className="p-3.5 rounded-lg bg-emerald-950/25 border border-emerald-500/25 text-xs text-emerald-100/90 leading-relaxed">
+                Since you already created your GitHub repo, download the updated <code className="font-mono">orion-bot.tar.gz</code> below to add the push-to-release workflow (<code className="font-mono">zorin-auto-update.yml</code>) and background Zorin OS auto-updater (<code className="font-mono">orion-update.sh</code>).
               </div>
 
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-medium text-zinc-300 flex items-center gap-1.5">
                     <Terminal className="w-3.5 h-3.5 text-rose-400" />
-                    1. Create &amp; Push GitHub Repo (`orion-bot`)
+                    1. Add Auto-Updater Files to Your Existing GitHub Repo
                   </span>
                   <button
                     type="button"
-                    onClick={() => void copyCommand("gh", githubCliCommands)}
+                    onClick={() => void copyCommand("gh", githubSyncCommands)}
                     className="inline-flex items-center gap-1 text-xs text-zinc-400 hover:text-white"
                   >
                     {copiedId === "gh" ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
@@ -1152,7 +1157,7 @@ gh repo create orion-bot --public --source=. --remote=origin --push`;
                   </button>
                 </div>
                 <pre className="p-3.5 rounded-lg bg-black/45 border border-white/[0.08] text-xs text-zinc-200 overflow-x-auto leading-relaxed">
-                  {githubCliCommands}
+                  {githubSyncCommands}
                 </pre>
               </div>
 
@@ -1160,7 +1165,7 @@ gh repo create orion-bot --public --source=. --remote=origin --push`;
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-medium text-zinc-300 flex items-center gap-1.5">
                     <Terminal className="w-3.5 h-3.5 text-rose-400" />
-                    2. Install Zorin OS Dependencies &amp; Bind Copilot Key
+                    2. Install ORION + Auto-Updater Timer on Zorin OS
                   </span>
                   <button
                     type="button"
@@ -1176,6 +1181,26 @@ gh repo create orion-bot --public --source=. --remote=origin --push`;
                 </pre>
               </div>
 
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-medium text-zinc-300 flex items-center gap-1.5">
+                    <Terminal className="w-3.5 h-3.5 text-rose-400" />
+                    3. Instant Sync Anytime (Also Runs Auto Every 15m)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => void copyCommand("sync", immediateUpdateCommand)}
+                    className="inline-flex items-center gap-1 text-xs text-zinc-400 hover:text-white"
+                  >
+                    {copiedId === "sync" ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                    <span>{copiedId === "sync" ? "Copied" : "Copy"}</span>
+                  </button>
+                </div>
+                <pre className="p-3 rounded-lg bg-black/45 border border-white/[0.08] text-xs text-zinc-200 overflow-x-auto">
+                  {immediateUpdateCommand}
+                </pre>
+              </div>
+
               <div className="pt-1">
                 <a
                   href="/api/download-orion-bot"
@@ -1183,7 +1208,7 @@ gh repo create orion-bot --public --source=. --remote=origin --push`;
                   className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-red-600 hover:bg-red-500 text-sm font-medium text-white transition-colors"
                 >
                   <Download className="w-4 h-4" />
-                  <span>Download Complete orion-bot.tar.gz</span>
+                  <span>Download Updated orion-bot.tar.gz</span>
                 </a>
               </div>
             </section>
