@@ -112,16 +112,16 @@ const SAMPLE_MULTI_STEP_PROMPTS = [
 
 const ZORIN_FIXES = [
   {
-    title: "Ubuntu 22.04 CI Baseline (glibc 2.35)",
-    detail: "Switched Linux release runner from ubuntu-24.04 to ubuntu-22.04 so AppImage and .deb binaries launch cleanly on both Zorin OS 17 and Zorin OS 18 without GLIBC_2.38 symbol errors.",
+    title: "Zorin OS 18 t64 & Ubuntu 22.04 CI Baseline",
+    detail: "Resolves libasound2t64 / libfuse2t64 vs libasound2 / libfuse2 automatically on Zorin OS 17 & 18, uses build.sh with target-triple output lookup (no broken npx tauri build), and compiles on ubuntu-22.04 for glibc 2.35+ compatibility.",
   },
   {
     title: "Native Linux GUI & OCR Control (hands-linux)",
-    detail: "Built a dedicated Rust hands-linux sidecar supporting windows, focus, OCR text click (tesseract + scrot/grim), form fill, keyboard chords, scrolling, and multi-step chains across X11 and Wayland.",
+    detail: "Full Rust hands-linux sidecar supporting numeric window IDs, bounds, done step trails, OCR find-text/ocr-find/ui caching, fill, choose, keyboard chords, and multi-step chains across X11 and Wayland.",
   },
   {
-    title: "Copilot Key & GNOME Wayland Trigger",
-    detail: "Registered hardware F23 and Super+Shift+F23 Copilot global hotkeys in Rust alongside gsettings custom keybinding setup in zorin-setup.sh pointing to ORION --talk.",
+    title: "Copilot Key & Cold-Start --panel Trigger",
+    detail: "Registers hardware F23 and Super+Shift+F23 Copilot global hotkeys in Rust alongside Zorin gsettings bindings, and handles --panel / --talk flags on both cold launch and single-instance wake.",
   },
   {
     title: "Hey ORION Wake Word & Velvet Voice Pack",
@@ -534,11 +534,13 @@ export default function App() {
 
   const resolvedGhUser = githubUsername.trim().replace(/[^a-zA-Z0-9-]/g, "") || "YOUR_USERNAME";
 
-  const githubSyncCommands = `tar --strip-components=1 -xzf ~/Downloads/orion-bot.tar.gz && git add . && git commit -m "Fix Zorin one-liner and overlay visibility" && git push origin main`;
+  const githubSyncCommands = `mkdir -p ~/orion-bot && cd ~/orion-bot && tar --strip-components=1 -xzf ~/Downloads/orion-bot.tar.gz && git init && git branch -M main && git add . && git commit -m "ORION Zorin OS release" && git push -u origin main`;
 
-  const oneLineInstallCommand = `curl -fsSL https://raw.githubusercontent.com/${resolvedGhUser}/orion-bot/main/get.sh | bash -s -- ${resolvedGhUser}/orion-bot`;
+  const oneLineInstallCommand = `mkdir -p ~/.local/share/orion-repo && tar --strip-components=1 -xzf ~/Downloads/orion-bot.tar.gz -C ~/.local/share/orion-repo && cd ~/.local/share/orion-repo && chmod +x zorin-setup.sh && ./zorin-setup.sh`;
 
   const checkInstalledCommand = `ls -la ~/Applications/ORION.AppImage ~/.local/bin/orion ~/.local/share/applications/orion.desktop && ~/.local/bin/orion --panel`;
+
+  const publicCurlCommand = `curl -fsSL https://raw.githubusercontent.com/${resolvedGhUser}/orion-bot/main/get.sh | bash -s -- ${resolvedGhUser}/orion-bot`;
 
   return (
     <div className="min-h-screen bg-[#0B0D12] text-zinc-100 flex flex-col">
@@ -1184,6 +1186,20 @@ export default function App() {
                 </div>
                 <pre className="p-3 rounded-lg bg-black/45 border border-white/[0.08] text-xs text-zinc-200 overflow-x-auto leading-relaxed">
                   {oneLineInstallCommand}
+                </pre>
+                <div className="flex items-center justify-between gap-2 pt-1">
+                  <span className="text-[11px] text-zinc-400">Or from a public GitHub repo (after pushing to main):</span>
+                  <button
+                    type="button"
+                    onClick={() => void copyCommand("curl", publicCurlCommand)}
+                    className="inline-flex items-center gap-1 text-[11px] text-zinc-400 hover:text-white shrink-0"
+                  >
+                    {copiedId === "curl" ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+                    <span>{copiedId === "curl" ? "Copied" : "Copy curl"}</span>
+                  </button>
+                </div>
+                <pre className="p-2.5 rounded-lg bg-black/35 border border-white/[0.06] text-[11px] text-zinc-300 overflow-x-auto">
+                  {publicCurlCommand}
                 </pre>
               </div>
 

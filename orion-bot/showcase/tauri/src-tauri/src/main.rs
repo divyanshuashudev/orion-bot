@@ -1989,6 +1989,19 @@ fn main() {
             #[cfg(target_os = "macos")]
             fullscreen::watch(app.handle().clone());
             spawn_sidecar(app.handle());
+            if let Some(action) = cli_action(&std::env::args().collect::<Vec<_>>()) {
+                let app_cli = app.handle().clone();
+                if action == "panel" {
+                    show_panel(&app_cli, None, false);
+                } else {
+                    thread::spawn(move || {
+                        thread::sleep(Duration::from_millis(900));
+                        let app_main = app_cli.clone();
+                        let flag = format!("--{action}");
+                        let _ = app_cli.run_on_main_thread(move || second_launch(&app_main, &[String::new(), flag]));
+                    });
+                }
+            }
             Ok(())
         })
         .build(tauri::generate_context!())

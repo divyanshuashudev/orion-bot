@@ -11,7 +11,8 @@
       },
       "deb": {
         "depends": [
-          "libasound2",
+          "libwebkit2gtk-4.1-0",
+          "libasound2t64 | libasound2",
           "xdg-utils",
           "libsecret-tools",
           "xdotool",
@@ -21,7 +22,7 @@
           "tesseract-ocr"
         ],
         "recommends": [
-          "libfuse2",
+          "libfuse2t64 | libfuse2",
           "ydotool"
         ]
       },

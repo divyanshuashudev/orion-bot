@@ -70,9 +70,17 @@ fi
 if [ "$MODE" = "dev" ]; then
   cargo build
 else
-  LINUX_CFG=()
-  if [[ "$TRIPLE" == *-linux-* ]] && ! printf '%s\n' "${EXTRA_ARGS[@]:-}" | grep -q -- '--config'; then
-    LINUX_CFG=(--config tauri.linux.conf.json)
+  HAS_CONFIG=0
+  for arg in ${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"}; do
+    case "$arg" in
+      --config|--config=*) HAS_CONFIG=1 ;;
+    esac
+  done
+  TAURI_ARGS=()
+  [ -n "$TARGET" ] && TAURI_ARGS+=(--target "$TARGET")
+  [ -n "${TAURI_BUNDLES:-}" ] && TAURI_ARGS+=(--bundles "$TAURI_BUNDLES")
+  if [[ "$TRIPLE" == *-linux-* ]] && [ "$HAS_CONFIG" -eq 0 ]; then
+    TAURI_ARGS+=(--config tauri.linux.conf.json)
   fi
-  cargo tauri build ${TARGET:+--target "$TARGET"} ${TAURI_BUNDLES:+--bundles $TAURI_BUNDLES} "${LINUX_CFG[@]}" "${EXTRA_ARGS[@]}"
+  cargo tauri build ${TAURI_ARGS[@]+"${TAURI_ARGS[@]}"} ${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"}
 fi

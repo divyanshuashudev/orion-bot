@@ -74,25 +74,33 @@ jobs:
             gstreamer1.0-plugins-good \
             xdotool \
             wmctrl \
+            xclip \
+            xdg-utils \
             scrot \
             tesseract-ocr \
             libsecret-tools
 
       - name: Build ORION and helpers for Linux x86_64
+        env:
+          TAURI_BUNDLES: appimage,deb
+          APPIMAGE_EXTRACT_AND_RUN: '1'
         run: |
           chmod +x build.sh
-          ./build.sh --helpers-only --target x86_64-unknown-linux-gnu
-          npx tauri build --config src-tauri/tauri.linux.conf.json --bundles appimage,deb
+          ./build.sh --target x86_64-unknown-linux-gnu
 
       - name: Publish rolling latest release for Zorin OS auto-updater
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           shopt -s nullglob
-          B="src-tauri/target/release/bundle"
+          if [ -d "src-tauri/target/x86_64-unknown-linux-gnu/release/bundle" ]; then
+            B="src-tauri/target/x86_64-unknown-linux-gnu/release/bundle"
+          else
+            B="src-tauri/target/release/bundle"
+          fi
           APPIMAGE=($B/appimage/*.AppImage)
           DEB=($B/deb/*.deb)
-          [ ${#APPIMAGE[@]} -gt 0 ] || { echo "No AppImage built"; exit 1; }
+          [ ${#APPIMAGE[@]} -gt 0 ] || { echo "No AppImage built in $B"; exit 1; }
           cp "${APPIMAGE[0]}" ORION-linux-x64.AppImage
           ASSETS=("ORION-linux-x64.AppImage")
           if [ ${#DEB[@]} -gt 0 ]; then

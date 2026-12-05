@@ -27,18 +27,22 @@ sudo apt-get update
 sudo apt-get install -y \
   curl \
   git \
+  libwebkit2gtk-4.1-0 \
   libsecret-tools \
   xdotool \
   wmctrl \
   xclip \
   scrot \
   tesseract-ocr \
-  libasound2 \
   libayatana-appindicator3-1 \
   xdg-utils
 
-# FUSE 2 package differs between Zorin OS 17 (libfuse2) and Zorin OS 18 (libfuse2t64)
-sudo apt-get install -y libfuse2t64 2>/dev/null || sudo apt-get install -y libfuse2
+# Audio and FUSE 2 package names differ between Zorin OS 17 (Ubuntu 22.04) and Zorin OS 18 (Ubuntu 24.04 t64 transition)
+sudo apt-get install -y libasound2t64 2>/dev/null || sudo apt-get install -y libasound2
+sudo apt-get install -y libfuse2t64 2>/dev/null || sudo apt-get install -y libfuse2 || true
+
+# Optional Wayland helpers (non-fatal if unavailable on Zorin OS Core X11)
+sudo apt-get install -y ydotool grim wtype >/dev/null 2>&1 || true
 
 # Detect GitHub owner/repo automatically from git origin
 ORIGIN_URL="$(git -C "$REPO_DIR" remote get-url origin 2>/dev/null || true)"
@@ -77,6 +81,8 @@ if ! "$LOCAL_BIN/orion-update" --force || [ ! -x "$APPIMAGE" ]; then
   if ! command -v cargo >/dev/null 2>&1; then
     echo "==> Installing Rust toolchain..."
     curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
+  fi
+  if [ -f "$HOME/.cargo/env" ]; then
     # shellcheck disable=SC1091
     source "$HOME/.cargo/env"
   fi
@@ -92,22 +98,34 @@ if ! "$LOCAL_BIN/orion-update" --force || [ ! -x "$APPIMAGE" ]; then
   (
     cd "$REPO_DIR/showcase/tauri"
     chmod +x build.sh
-    ./build.sh --helpers-only --target x86_64-unknown-linux-gnu
-    npx tauri build --config src-tauri/tauri.linux.conf.json --bundles appimage
+    export TAURI_BUNDLES=appimage
+    if [ ! -e /dev/fuse ]; then
+      export APPIMAGE_EXTRACT_AND_RUN=1
+    fi
+    ./build.sh --target x86_64-unknown-linux-gnu
   )
 
-  BUILT_APPIMAGE="$(ls "$REPO_DIR"/showcase/tauri/src-tauri/target/release/bundle/appimage/*.AppImage 2>/dev/null | head -n1 || true)"
-  if [ -n "$BUILT_APPIMAGE" ] && [ -f "$BUILT_APPIMAGE" ]; then
-    cp "$BUILT_APPIMAGE" "$APPIMAGE"
-    chmod +x "$APPIMAGE"
-    git -C "$REPO_DIR" rev-parse HEAD > "$CFG_DIR/installed-sha" 2>/dev/null || true
+  BUILT_APPIMAGE="$(
+    ls "$REPO_DIR"/showcase/tauri/src-tauri/target/x86_64-unknown-linux-gnu/release/bundle/appimage/*.AppImage \
+       "$REPO_DIR"/showcase/tauri/src-tauri/target/release/bundle/appimage/*.AppImage \
+       2>/dev/null | head -n1 || true
+  )"
+  if [ -z "$BUILT_APPIMAGE" ] || [ ! -f "$BUILT_APPIMAGE" ]; then
+    echo "error: Local build finished without producing an AppImage." >&2
+    exit 1
   fi
+  cp "$BUILT_APPIMAGE" "$APPIMAGE"
+  chmod +x "$APPIMAGE"
+  git -C "$REPO_DIR" rev-parse HEAD > "$CFG_DIR/installed-sha" 2>/dev/null || true
 fi
 
 # Install Zorin OS launcher wrapper (fixes WebKitGTK DMABUF blank-overlay issue on Zorin OS 17/18)
 cat > "$LOCAL_BIN/orion" <<EOF
 #!/usr/bin/env bash
 export WEBKIT_DISABLE_DMABUF_RENDERER=1
+if [ ! -e /dev/fuse ]; then
+  export APPIMAGE_EXTRACT_AND_RUN=1
+fi
 exec "$APPIMAGE" "\$@"
 EOF
 chmod +x "$LOCAL_BIN/orion"
@@ -122,7 +140,7 @@ cat > "$APPS_DIR/orion.desktop" <<EOF
 Type=Application
 Name=ORION
 Comment=ORION AI desktop companion for Zorin OS
-Exec=$LOCAL_BIN/orion %U
+Exec=$LOCAL_BIN/orion --panel
 Icon=orion
 Terminal=false
 Categories=Utility;Accessory;

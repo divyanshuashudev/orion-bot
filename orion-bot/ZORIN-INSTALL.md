@@ -10,9 +10,9 @@ curl -fsSL https://raw.githubusercontent.com/YOUR_USERNAME/orion-bot/main/get.sh
 
 What this single command does automatically:
 1. Clones or updates your `orion-bot` GitHub repository in `~/.local/share/orion-repo`.
-2. Installs Zorin OS dependencies (`libfuse2t64` or `libfuse2`, `libayatana-appindicator3-1`, `libsecret-tools`, `xdotool`, `wmctrl`, `xclip`, `scrot`, `tesseract-ocr`, `libasound2`).
+2. Installs Zorin OS dependencies (`libwebkit2gtk-4.1-0`, `libasound2t64` or `libasound2`, `libfuse2t64` or `libfuse2`, `libayatana-appindicator3-1`, `libsecret-tools`, `xdotool`, `wmctrl`, `xclip`, `scrot`, `tesseract-ocr`).
 3. Downloads `ORION-linux-x64.AppImage` from your GitHub Releases — or builds it locally on Zorin OS if no CI release exists yet.
-4. Creates `~/.local/bin/orion` (with `WEBKIT_DISABLE_DMABUF_RENDERER=1` so the overlay never renders invisible on Zorin OS), adds the **ORION** icon and entry to your Zorin Menu, binds `<Super><Shift>F23` (Copilot key) to `orion --talk`, enables `orion-updater.timer`, and opens the ORION panel.
+4. Creates `~/.local/bin/orion` (with `WEBKIT_DISABLE_DMABUF_RENDERER=1` so the overlay never renders invisible on Zorin OS), adds the **ORION** icon and entry to your Zorin Menu (`~/.local/bin/orion --panel`), binds `<Super><Shift>F23` (Copilot key) to `orion --talk`, enables `orion-updater.timer`, and opens the ORION panel.
 
 ## 2. How to Check If ORION Is Installed & Why It Might Not Show Up
 

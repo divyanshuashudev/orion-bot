@@ -54,7 +54,7 @@ if [ -f "$SHA_FILE" ]; then
 fi
 
 WAS_RUNNING=0
-if pgrep -f "$APPIMAGE" >/dev/null 2>&1 || pgrep -x "jarvis" >/dev/null 2>&1; then
+if pgrep -f "$APPIMAGE" >/dev/null 2>&1 || pgrep -x "ORION" >/dev/null 2>&1 || pgrep -x "orion" >/dev/null 2>&1 || pgrep -x "jarvis" >/dev/null 2>&1; then
   WAS_RUNNING=1
 fi
 
@@ -82,6 +82,7 @@ if [ -n "$REPO_SLUG" ]; then
     APP_URL="https://github.com/$REPO_SLUG/releases/download/latest/ORION-linux-x64.AppImage"
     if curl -fL --progress-bar "$APP_URL" -o "$TMP_DIR/ORION.AppImage" 2>/dev/null || { command -v gh >/dev/null 2>&1 && gh release download latest -R "$REPO_SLUG" -p ORION-linux-x64.AppImage -D "$TMP_DIR" && mv "$TMP_DIR/ORION-linux-x64.AppImage" "$TMP_DIR/ORION.AppImage"; }; then
       pkill -f "$APPIMAGE" >/dev/null 2>&1 || true
+      pkill -x "ORION" >/dev/null 2>&1 || true
       pkill -x "jarvis" >/dev/null 2>&1 || true
       chmod +x "$TMP_DIR/ORION.AppImage"
       mv -f "$TMP_DIR/ORION.AppImage" "$APPIMAGE"
@@ -106,17 +107,30 @@ if [ "$UPDATED" -eq 0 ] && [ -n "$REPO_DIR" ] && [ -d "$REPO_DIR/.git" ]; then
       (cd "$REPO_DIR/showcase/tauri/sidecar" && npm ci --omit=dev >/dev/null 2>&1 || npm install --omit=dev >/dev/null 2>&1 || true)
     fi
 
-    if command -v cargo >/dev/null 2>&1 && command -v npx >/dev/null 2>&1; then
+    if [ -f "$HOME/.cargo/env" ]; then
+      # shellcheck disable=SC1091
+      source "$HOME/.cargo/env"
+    fi
+
+    if command -v cargo >/dev/null 2>&1 && cargo tauri --version >/dev/null 2>&1; then
       echo "==> Rebuilding ORION AppImage locally on Zorin OS..."
       (
         cd "$REPO_DIR/showcase/tauri"
         chmod +x build.sh
-        ./build.sh --helpers-only --target x86_64-unknown-linux-gnu
-        npx tauri build --config src-tauri/tauri.linux.conf.json --bundles appimage
+        export TAURI_BUNDLES=appimage
+        if [ ! -e /dev/fuse ]; then
+          export APPIMAGE_EXTRACT_AND_RUN=1
+        fi
+        ./build.sh --target x86_64-unknown-linux-gnu
       )
-      BUILT_APPIMAGE="$(ls "$REPO_DIR"/showcase/tauri/src-tauri/target/release/bundle/appimage/*.AppImage 2>/dev/null | head -n1 || true)"
+      BUILT_APPIMAGE="$(
+        ls "$REPO_DIR"/showcase/tauri/src-tauri/target/x86_64-unknown-linux-gnu/release/bundle/appimage/*.AppImage \
+           "$REPO_DIR"/showcase/tauri/src-tauri/target/release/bundle/appimage/*.AppImage \
+           2>/dev/null | head -n1 || true
+      )"
       if [ -n "$BUILT_APPIMAGE" ] && [ -f "$BUILT_APPIMAGE" ]; then
         pkill -f "$APPIMAGE" >/dev/null 2>&1 || true
+        pkill -x "ORION" >/dev/null 2>&1 || true
         pkill -x "jarvis" >/dev/null 2>&1 || true
         cp "$BUILT_APPIMAGE" "$APPIMAGE.new"
         chmod +x "$APPIMAGE.new"
@@ -125,7 +139,7 @@ if [ "$UPDATED" -eq 0 ] && [ -n "$REPO_DIR" ] && [ -d "$REPO_DIR/.git" ]; then
         UPDATED=1
       fi
     else
-      echo "==> Source updated to ${REMOTE_SHA:0:7}. Waiting for GitHub Actions build or install Rust to rebuild locally."
+      echo "==> Source updated to ${REMOTE_SHA:0:7}. Waiting for GitHub Actions build or install Rust + tauri-cli to rebuild locally."
     fi
   fi
 fi
