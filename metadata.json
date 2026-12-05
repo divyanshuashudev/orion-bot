@@ -1,0 +1,6 @@
+{
+  "name": "ORION Studio",
+  "description": "ORION AI desktop companion for Zorin OS with live character avatar, Hey ORION wake word, Copilot key trigger, seductive female voice pack, screen automation, and orion-bot GitHub package.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

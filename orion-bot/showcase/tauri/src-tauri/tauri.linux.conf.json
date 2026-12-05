@@ -1,0 +1,45 @@
+{
+  "bundle": {
+    "externalBin": [
+      "binaries/jarvis-hands",
+      "binaries/jarvis-voice",
+      "binaries/jarvis-node"
+    ],
+    "linux": {
+      "appimage": {
+        "bundleMediaFramework": true
+      },
+      "deb": {
+        "depends": [
+          "libasound2",
+          "xdg-utils",
+          "libsecret-tools",
+          "xdotool",
+          "wmctrl",
+          "xclip",
+          "scrot",
+          "tesseract-ocr"
+        ],
+        "recommends": [
+          "libfuse2",
+          "ydotool"
+        ]
+      },
+      "rpm": {
+        "depends": [
+          "alsa-lib",
+          "xdg-utils",
+          "libsecret",
+          "xdotool",
+          "wmctrl",
+          "xclip",
+          "scrot",
+          "tesseract"
+        ],
+        "recommends": [
+          "ydotool"
+        ]
+      }
+    }
+  }
+}

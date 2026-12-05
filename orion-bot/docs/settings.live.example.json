@@ -1,0 +1,12 @@
+{
+  "voiceMode": "live",
+  "liveModel": "gemini-3.8-live",
+  "liveVoice": "Aoede",
+  "look": "orion",
+  "voice": true,
+  "replies": "voice",
+  "wakeWord": true,
+  "autoListen": true,
+  "allowActions": true,
+  "secondBrain": { "root": "~/Notes" }
+}

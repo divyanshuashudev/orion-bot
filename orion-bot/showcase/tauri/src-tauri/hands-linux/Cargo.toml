@@ -1,0 +1,16 @@
+# Hands helper for ORION on Linux (Zorin OS / X11 & Wayland): lets the agent see windows, OCR UI controls,
+# capture screens, and click/fill/type/scroll in multi-step workflows.
+[package]
+name = "orion-hands"
+version = "0.3.0"
+edition = "2021"
+license = "AGPL-3.0-only"
+publish = false
+
+[dependencies]
+serde_json = "=1.0.154"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true

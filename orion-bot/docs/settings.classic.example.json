@@ -1,0 +1,14 @@
+{
+  "voiceMode": "classic",
+  "provider": "gemini",
+  "model": "gemini-3.8-flash",
+  "look": "orion",
+  "voice": true,
+  "replies": "voice",
+  "tts": "gemini",
+  "geminiVoices": { "orion": "Aoede" },
+  "wakeWord": true,
+  "autoListen": true,
+  "allowActions": true,
+  "secondBrain": { "root": "~/Notes" }
+}
