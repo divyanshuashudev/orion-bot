@@ -22,30 +22,22 @@
 
 </div>
 
-## Install
+## Install (Zorin OS / Linux & macOS)
 
-macOS and Linux:
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/EricTechPro/jarvis/main/get.sh | bash
-```
-
-Windows (PowerShell):
-
-```powershell
-curl.exe -fsSL https://raw.githubusercontent.com/EricTechPro/jarvis/main/get.ps1 | powershell -NoProfile -ExecutionPolicy Bypass -Command -
-```
-
-Build from source instead:
+One-line install (replace `YOUR_USERNAME` with your GitHub username):
 
 ```bash
-git clone https://github.com/EricTechPro/jarvis.git
-cd jarvis/showcase/tauri
-(cd sidecar && npm ci && npm test)
-./build.sh
+curl -fsSL https://raw.githubusercontent.com/YOUR_USERNAME/orion-bot/main/get.sh | bash -s -- YOUR_USERNAME/orion-bot
 ```
 
-- Needs Rust, Node.js 22+, [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/)
+Or install & auto-update from a cloned repo on Zorin OS 17 / 18:
+
+```bash
+git clone https://github.com/YOUR_USERNAME/orion-bot.git
+cd orion-bot && chmod +x zorin-setup.sh && ./zorin-setup.sh
+```
+
+See [ZORIN-INSTALL.md](ZORIN-INSTALL.md) for diagnostics and automatic GitHub push sync.
 
 ## How it works
 

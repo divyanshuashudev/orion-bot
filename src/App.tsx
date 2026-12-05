@@ -168,6 +168,7 @@ export default function App() {
   const [completedSteps, setCompletedSteps] = useState<Record<string, number>>({});
   const [repoStats, setRepoStats] = useState<RepoStats | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [githubUsername, setGithubUsername] = useState("");
 
   const audioCtxRef = useRef<AudioContext | null>(null);
   const sourceNodeRef = useRef<AudioBufferSourceNode | null>(null);
@@ -531,17 +532,13 @@ export default function App() {
     [turns]
   );
 
-  const githubSyncCommands = `# Inside your cloned orion-bot folder after downloading the updated bundle:
-tar --strip-components=1 -xzf ~/Downloads/orion-bot.tar.gz
-git add . && git commit -m "Enable Zorin OS auto-update on GitHub push"
-git push origin main`;
+  const resolvedGhUser = githubUsername.trim().replace(/[^a-zA-Z0-9-]/g, "") || "YOUR_USERNAME";
 
-  const zorinInstallCommands = `# On Zorin OS 17 or 18 (replace YOUR_USERNAME):
-git clone https://github.com/YOUR_USERNAME/orion-bot.git
-cd orion-bot
-chmod +x zorin-setup.sh && ./zorin-setup.sh`;
+  const githubSyncCommands = `tar --strip-components=1 -xzf ~/Downloads/orion-bot.tar.gz && git add . && git commit -m "Fix Zorin one-liner and overlay visibility" && git push origin main`;
 
-  const immediateUpdateCommand = `~/.local/bin/orion-update`;
+  const oneLineInstallCommand = `curl -fsSL https://raw.githubusercontent.com/${resolvedGhUser}/orion-bot/main/get.sh | bash -s -- ${resolvedGhUser}/orion-bot`;
+
+  const checkInstalledCommand = `ls -la ~/Applications/ORION.AppImage ~/.local/bin/orion ~/.local/share/applications/orion.desktop && ~/.local/bin/orion --panel`;
 
   return (
     <div className="min-h-screen bg-[#0B0D12] text-zinc-100 flex flex-col">
@@ -1137,15 +1134,24 @@ chmod +x zorin-setup.sh && ./zorin-setup.sh`;
                 )}
               </div>
 
-              <div className="p-3.5 rounded-lg bg-emerald-950/25 border border-emerald-500/25 text-xs text-emerald-100/90 leading-relaxed">
-                Since you already created your GitHub repo, download the updated <code className="font-mono">orion-bot.tar.gz</code> below to add the push-to-release workflow (<code className="font-mono">zorin-auto-update.yml</code>) and background Zorin OS auto-updater (<code className="font-mono">orion-update.sh</code>).
+              <div className="p-3.5 rounded-lg bg-black/30 border border-white/[0.08] space-y-2">
+                <label className="block text-xs font-medium text-zinc-300">
+                  Your GitHub Username (auto-fills your 1-line command below)
+                </label>
+                <input
+                  type="text"
+                  value={githubUsername}
+                  onChange={(e) => setGithubUsername(e.target.value)}
+                  placeholder="YOUR_USERNAME"
+                  className="w-full bg-black/45 border border-white/10 focus:border-red-500/60 focus:outline-none rounded-md px-3 py-1.5 text-xs font-mono text-white placeholder:text-zinc-600"
+                />
               </div>
 
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-medium text-zinc-300 flex items-center gap-1.5">
                     <Terminal className="w-3.5 h-3.5 text-rose-400" />
-                    1. Add Auto-Updater Files to Your Existing GitHub Repo
+                    1. Push the Fixed Bundle to Your Repo
                   </span>
                   <button
                     type="button"
@@ -1156,7 +1162,7 @@ chmod +x zorin-setup.sh && ./zorin-setup.sh`;
                     <span>{copiedId === "gh" ? "Copied" : "Copy"}</span>
                   </button>
                 </div>
-                <pre className="p-3.5 rounded-lg bg-black/45 border border-white/[0.08] text-xs text-zinc-200 overflow-x-auto leading-relaxed">
+                <pre className="p-3 rounded-lg bg-black/45 border border-white/[0.08] text-xs text-zinc-200 overflow-x-auto leading-relaxed">
                   {githubSyncCommands}
                 </pre>
               </div>
@@ -1165,19 +1171,19 @@ chmod +x zorin-setup.sh && ./zorin-setup.sh`;
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-medium text-zinc-300 flex items-center gap-1.5">
                     <Terminal className="w-3.5 h-3.5 text-rose-400" />
-                    2. Install ORION + Auto-Updater Timer on Zorin OS
+                    2. One-Line Zorin OS Install Command
                   </span>
                   <button
                     type="button"
-                    onClick={() => void copyCommand("zorin", zorinInstallCommands)}
+                    onClick={() => void copyCommand("zorin", oneLineInstallCommand)}
                     className="inline-flex items-center gap-1 text-xs text-zinc-400 hover:text-white"
                   >
                     {copiedId === "zorin" ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
                     <span>{copiedId === "zorin" ? "Copied" : "Copy"}</span>
                   </button>
                 </div>
-                <pre className="p-3.5 rounded-lg bg-black/45 border border-white/[0.08] text-xs text-zinc-200 overflow-x-auto leading-relaxed">
-                  {zorinInstallCommands}
+                <pre className="p-3 rounded-lg bg-black/45 border border-white/[0.08] text-xs text-zinc-200 overflow-x-auto leading-relaxed">
+                  {oneLineInstallCommand}
                 </pre>
               </div>
 
@@ -1185,11 +1191,11 @@ chmod +x zorin-setup.sh && ./zorin-setup.sh`;
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-medium text-zinc-300 flex items-center gap-1.5">
                     <Terminal className="w-3.5 h-3.5 text-rose-400" />
-                    3. Instant Sync Anytime (Also Runs Auto Every 15m)
+                    3. Check If Installed &amp; Show Window Now
                   </span>
                   <button
                     type="button"
-                    onClick={() => void copyCommand("sync", immediateUpdateCommand)}
+                    onClick={() => void copyCommand("sync", checkInstalledCommand)}
                     className="inline-flex items-center gap-1 text-xs text-zinc-400 hover:text-white"
                   >
                     {copiedId === "sync" ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
@@ -1197,7 +1203,7 @@ chmod +x zorin-setup.sh && ./zorin-setup.sh`;
                   </button>
                 </div>
                 <pre className="p-3 rounded-lg bg-black/45 border border-white/[0.08] text-xs text-zinc-200 overflow-x-auto">
-                  {immediateUpdateCommand}
+                  {checkInstalledCommand}
                 </pre>
               </div>
 

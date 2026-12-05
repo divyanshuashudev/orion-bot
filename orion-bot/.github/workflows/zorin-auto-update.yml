@@ -81,7 +81,7 @@ jobs:
       - name: Build ORION and helpers for Linux x86_64
         run: |
           chmod +x build.sh
-          ./build.sh x86_64-unknown-linux-gnu
+          ./build.sh --helpers-only --target x86_64-unknown-linux-gnu
           npx tauri build --config src-tauri/tauri.linux.conf.json --bundles appimage,deb
 
       - name: Publish rolling latest release for Zorin OS auto-updater

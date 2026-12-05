@@ -111,7 +111,7 @@ if [ "$UPDATED" -eq 0 ] && [ -n "$REPO_DIR" ] && [ -d "$REPO_DIR/.git" ]; then
       (
         cd "$REPO_DIR/showcase/tauri"
         chmod +x build.sh
-        ./build.sh x86_64-unknown-linux-gnu
+        ./build.sh --helpers-only --target x86_64-unknown-linux-gnu
         npx tauri build --config src-tauri/tauri.linux.conf.json --bundles appimage
       )
       BUILT_APPIMAGE="$(ls "$REPO_DIR"/showcase/tauri/src-tauri/target/release/bundle/appimage/*.AppImage 2>/dev/null | head -n1 || true)"
@@ -134,7 +134,9 @@ if [ "$UPDATED" -eq 1 ]; then
   printf '%s\n' "$NEW_SHA" > "$SHA_FILE"
   echo "==> ORION updated cleanly to ${NEW_SHA:0:7} at $APPIMAGE"
   if [ "$WAS_RUNNING" -eq 1 ] && [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
-    nohup "$APPIMAGE" >/dev/null 2>&1 &
+    ORION_LAUNCH="${HOME}/.local/bin/orion"
+    [ -x "$ORION_LAUNCH" ] || ORION_LAUNCH="$APPIMAGE"
+    nohup "$ORION_LAUNCH" >/dev/null 2>&1 &
     echo "==> Restarted ORION."
   fi
 else

@@ -1,29 +1,32 @@
 # Installing & Auto-Updating ORION on Zorin OS (17 & 18)
 
-## 1. Quick Installation on Zorin OS
+## 1. One-Line Install Command (Recommended)
 
-Open Terminal on Zorin OS and clone your `orion-bot` repository (replace `YOUR_USERNAME` with your GitHub username):
-
-```bash
-git clone https://github.com/YOUR_USERNAME/orion-bot.git
-cd orion-bot
-chmod +x zorin-setup.sh
-./zorin-setup.sh
-```
-
-What `zorin-setup.sh` sets up automatically:
-1. Installs all Zorin OS runtime dependencies (`libfuse2t64` or `libfuse2`, `libsecret-tools`, `xdotool`, `wmctrl`, `xclip`, `scrot`, `tesseract-ocr`, `libasound2`).
-2. Downloads your rolling `ORION-linux-x64.AppImage` from GitHub Releases — or automatically compiles ORION locally on Zorin OS if no CI build exists yet.
-3. Installs ORION to `~/Applications/ORION.AppImage` and adds **ORION** to your Zorin Menu.
-4. Binds your dedicated PC **Copilot key** (`<Super><Shift>F23`) in GNOME Settings to summon and talk to ORION.
-5. Enables a background `systemd --user` timer (`orion-updater.timer`) that checks your GitHub repo every 15 minutes and automatically updates & restarts ORION whenever you push changes.
-
-## 2. How Auto-Updating Works When You Push to GitHub
-
-1. Every time you push commits to `main` (or `master`) in your GitHub `orion-bot` repository, `.github/workflows/zorin-auto-update.yml` automatically builds `ORION-linux-x64.AppImage` on `ubuntu-22.04` (glibc 2.35 compatible with Zorin OS 17 & 18) and updates the rolling `latest` GitHub Release.
-2. On your Zorin OS machine, `orion-updater.timer` runs `orion-update` every 15 minutes (and at login). When a new commit or release is detected, it downloads the new `ORION.AppImage` (or pulls & rebuilds from git if Rust is installed), replaces it atomically, and restarts ORION.
-3. Want to update immediately after a `git push` without waiting 15 minutes? Run:
+Replace `YOUR_USERNAME` with your GitHub username and run in Terminal on Zorin OS:
 
 ```bash
-~/.local/bin/orion-update
+curl -fsSL https://raw.githubusercontent.com/YOUR_USERNAME/orion-bot/main/get.sh | bash -s -- YOUR_USERNAME/orion-bot
 ```
+
+What this single command does automatically:
+1. Clones or updates your `orion-bot` GitHub repository in `~/.local/share/orion-repo`.
+2. Installs Zorin OS dependencies (`libfuse2t64` or `libfuse2`, `libayatana-appindicator3-1`, `libsecret-tools`, `xdotool`, `wmctrl`, `xclip`, `scrot`, `tesseract-ocr`, `libasound2`).
+3. Downloads `ORION-linux-x64.AppImage` from your GitHub Releases — or builds it locally on Zorin OS if no CI release exists yet.
+4. Creates `~/.local/bin/orion` (with `WEBKIT_DISABLE_DMABUF_RENDERER=1` so the overlay never renders invisible on Zorin OS), adds the **ORION** icon and entry to your Zorin Menu, binds `<Super><Shift>F23` (Copilot key) to `orion --talk`, enables `orion-updater.timer`, and opens the ORION panel.
+
+## 2. How to Check If ORION Is Installed & Why It Might Not Show Up
+
+Run in Terminal:
+
+```bash
+ls -la ~/Applications/ORION.AppImage ~/.local/bin/orion ~/.local/share/applications/orion.desktop
+systemctl --user status orion-updater.timer --no-pager || true
+```
+
+If `~/Applications/ORION.AppImage` exists but nothing appeared on screen:
+- Launch `~/.local/bin/orion --panel` (sets `WEBKIT_DISABLE_DMABUF_RENDERER=1` and opens the settings panel directly).
+- On Zorin OS GNOME, ORION starts in the system tray / background unless `--panel` is opened or **"Hey ORION"** / the **Copilot key** summons it. Enable **"Zorin AppIndicators"** in Extension Manager if the tray icon is hidden.
+
+## 3. Auto-Updating Whenever You Push to GitHub
+
+Every push to `main` builds a fresh Zorin OS `AppImage` via `.github/workflows/zorin-auto-update.yml`. Your Zorin OS timer runs `~/.local/bin/orion-update` every 15 minutes automatically, or you can run `~/.local/bin/orion-update` anytime for an instant update.

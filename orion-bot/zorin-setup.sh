@@ -16,9 +16,10 @@ APP_DIR="${ORION_APP_DIR:-$HOME/Applications}"
 APPIMAGE="$APP_DIR/ORION.AppImage"
 LOCAL_BIN="$HOME/.local/bin"
 APPS_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
+ICONS_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/128x128/apps"
 SYSTEMD_USER_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
 
-mkdir -p "$CFG_DIR" "$APP_DIR" "$LOCAL_BIN" "$APPS_DIR" "$SYSTEMD_USER_DIR"
+mkdir -p "$CFG_DIR" "$APP_DIR" "$LOCAL_BIN" "$APPS_DIR" "$ICONS_DIR" "$SYSTEMD_USER_DIR"
 printf '%s\n' "$REPO_DIR" > "$CFG_DIR/repo.path"
 
 echo "==> [1/6] Installing Zorin OS runtime dependencies for ORION..."
@@ -33,6 +34,7 @@ sudo apt-get install -y \
   scrot \
   tesseract-ocr \
   libasound2 \
+  libayatana-appindicator3-1 \
   xdg-utils
 
 # FUSE 2 package differs between Zorin OS 17 (libfuse2) and Zorin OS 18 (libfuse2t64)
@@ -90,7 +92,7 @@ if ! "$LOCAL_BIN/orion-update" --force || [ ! -x "$APPIMAGE" ]; then
   (
     cd "$REPO_DIR/showcase/tauri"
     chmod +x build.sh
-    ./build.sh x86_64-unknown-linux-gnu
+    ./build.sh --helpers-only --target x86_64-unknown-linux-gnu
     npx tauri build --config src-tauri/tauri.linux.conf.json --bundles appimage
   )
 
@@ -102,9 +104,16 @@ if ! "$LOCAL_BIN/orion-update" --force || [ ! -x "$APPIMAGE" ]; then
   fi
 fi
 
-# Create convenience symlink `orion` in ~/.local/bin
-if [ -x "$APPIMAGE" ]; then
-  ln -sf "$APPIMAGE" "$LOCAL_BIN/orion"
+# Install Zorin OS launcher wrapper (fixes WebKitGTK DMABUF blank-overlay issue on Zorin OS 17/18)
+cat > "$LOCAL_BIN/orion" <<EOF
+#!/usr/bin/env bash
+export WEBKIT_DISABLE_DMABUF_RENDERER=1
+exec "$APPIMAGE" "\$@"
+EOF
+chmod +x "$LOCAL_BIN/orion"
+
+if [ -f "$REPO_DIR/showcase/tauri/src-tauri/icons/128x128.png" ]; then
+  cp "$REPO_DIR/showcase/tauri/src-tauri/icons/128x128.png" "$ICONS_DIR/orion.png"
 fi
 
 echo "==> [4/6] Creating Zorin OS desktop menu launcher..."
@@ -113,13 +122,15 @@ cat > "$APPS_DIR/orion.desktop" <<EOF
 Type=Application
 Name=ORION
 Comment=ORION AI desktop companion for Zorin OS
-Exec="$APPIMAGE" %U
+Exec=$LOCAL_BIN/orion %U
+Icon=orion
 Terminal=false
-Categories=Utility;
+Categories=Utility;Accessory;
+StartupNotify=true
 EOF
 update-desktop-database "$APPS_DIR" >/dev/null 2>&1 || true
 
-echo "==> [5/6] Configuring hardware Copilot key (<Super><Shift>F23) -> ORION --talk..."
+echo "==> [5/6] Configuring hardware Copilot key (<Super><Shift>F23) -> orion --talk..."
 if command -v gsettings >/dev/null 2>&1; then
   BASE="/org/gnome/settings-daemon/plugins/media-keys"
   PATH_ID="${BASE}/custom-keybindings/orion-copilot/"
@@ -132,7 +143,7 @@ if command -v gsettings >/dev/null 2>&1; then
     fi
   fi
   gsettings set "org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:${PATH_ID}" name "ORION Voice (Copilot Key)" || true
-  gsettings set "org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:${PATH_ID}" command "\"${APPIMAGE}\" --talk" || true
+  gsettings set "org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:${PATH_ID}" command "$LOCAL_BIN/orion --talk" || true
   gsettings set "org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:${PATH_ID}" binding "<Super><Shift>F23" || true
 fi
 
@@ -167,10 +178,11 @@ fi
 
 echo ""
 echo "==> ORION is installed on Zorin OS!"
-echo "    App path:       $APPIMAGE"
+echo "    AppImage:       $APPIMAGE"
+echo "    Launcher:       $LOCAL_BIN/orion"
 echo "    Auto-updater:   systemctl --user status orion-updater.timer (checks every 15 min)"
 echo "    Manual update:  ~/.local/bin/orion-update"
-echo "    Launch ORION:   Open 'ORION' from the Zorin Menu, say 'Hey ORION', or press your Copilot key."
+echo "    Open panel now: ~/.local/bin/orion --panel"
 if [ -x "$APPIMAGE" ] && [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
-  nohup "$APPIMAGE" >/dev/null 2>&1 &
+  nohup "$LOCAL_BIN/orion" --panel >/dev/null 2>&1 &
 fi
